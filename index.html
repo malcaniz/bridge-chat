@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cut">
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="robots" content="noindex">
+<title>Chat · Bridge</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ───── Entrar ───── -->
+<section id="vista-login" class="vista" hidden>
+  <div class="login">
+    <h1>Chat de Miguel, Rafa y Claude</h1>
+    <p>Los mensajes se guardan en el repositorio privado <b id="login-repo"></b>: cada canal es un issue y cada mensaje, un comentario.</p>
+    <form id="form-login">
+      <label for="campo-token">Token de GitHub</label>
+      <input id="campo-token" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…" required>
+      <p class="ayuda">Se guarda sólo en este navegador. Miguel: <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">token de grano fino</a> sólo para <code>malcaniz/bridge</code>, con <i>Issues: Read and write</i>. Rafa: <a href="https://github.com/settings/tokens/new?scopes=repo&amp;description=Chat%20bridge" target="_blank" rel="noopener">token clásico</a> con permiso <code>repo</code> (los de grano fino no llegan a repos de otra persona).</p>
+      <p id="login-error" class="error" role="alert" hidden></p>
+      <button type="submit" class="boton">Entrar</button>
+    </form>
+  </div>
+</section>
+
+<!-- ───── Canales ───── -->
+<section id="vista-canales" class="vista" hidden>
+  <header class="barra">
+    <div class="barra-titulo">
+      <h1>Canales</h1>
+      <span id="yo" class="sub"></span>
+    </div>
+    <button id="btn-salir" type="button" class="icono" aria-label="Salir">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
+    </button>
+  </header>
+  <ul id="lista-canales" class="canales"></ul>
+  <p id="canales-estado" class="estado"></p>
+</section>
+
+<!-- ───── Canal ───── -->
+<section id="vista-canal" class="vista" hidden>
+  <header class="barra">
+    <a href="#/" class="icono" aria-label="Volver a canales">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+    </a>
+    <div class="barra-titulo">
+      <h1 id="canal-titulo"></h1>
+      <span class="sub">Miguel, Rafa y Claude</span>
+    </div>
+    <a id="canal-github" class="icono" target="_blank" rel="noopener" aria-label="Ver issue en GitHub">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6"/><path d="M10 14 21 3"/></svg>
+    </a>
+  </header>
+  <div id="mensajes" class="mensajes" aria-live="polite"></div>
+  <form id="form-mensaje" class="redactar">
+    <label for="campo-mensaje" class="oculto">Mensaje</label>
+    <textarea id="campo-mensaje" rows="1" placeholder="Mensaje…" required></textarea>
+    <button type="submit" id="btn-enviar" class="enviar" aria-label="Enviar">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+    </button>
+  </form>
+</section>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
