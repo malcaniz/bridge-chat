@@ -16,7 +16,12 @@
     mensajes: new Map(), // id → comentario
     desde: null,         // updated_at más reciente visto, para pedir sólo lo nuevo
     temporizador: null,
+    ultimaActividad: Date.now(), // último mensaje nuevo, enviado o tecleado
   };
+
+  // Caché de respuestas por URL para peticiones condicionales (ETag / If-None-Match).
+  // Si no hay cambios GitHub responde 304, que no gasta límite de uso.
+  const cacheEtag = new Map(); // url → { etag, datos, link }
 
   // ───── API de GitHub ─────
 
@@ -25,21 +30,36 @@
   }
 
   async function api(ruta, opciones = {}) {
-    const resp = await fetch(ruta.startsWith("http") ? ruta : API + ruta, {
+    const url = ruta.startsWith("http") ? ruta : API + ruta;
+    const esGet = !opciones.method || opciones.method === "GET";
+    const enCache = esGet ? cacheEtag.get(url) : null;
+    const resp = await fetch(url, {
       ...opciones,
+      cache: "no-store", // el navegador no mezcla su caché con la nuestra
       headers: {
         Accept: "application/vnd.github.full+json",
         Authorization: "Bearer " + estado.token,
         "X-GitHub-Api-Version": "2022-11-28",
         ...(opciones.body ? { "Content-Type": "application/json" } : {}),
+        ...(enCache ? { "If-None-Match": enCache.etag } : {}),
       },
     });
+    if (resp.status === 304 && enCache) {
+      return { datos: enCache.datos, link: enCache.link, sinCambios: true };
+    }
     if (!resp.ok) {
       let texto = "";
       try { texto = (await resp.json()).message || ""; } catch (_) { /* sin cuerpo */ }
       throw new ErrorApi(resp.status, texto || resp.statusText);
     }
-    return { datos: resp.status === 204 ? null : await resp.json(), resp };
+    const datos = resp.status === 204 ? null : await resp.json();
+    const link = resp.headers.get("Link") || "";
+    const etag = resp.headers.get("ETag");
+    if (esGet && etag) {
+      cacheEtag.set(url, { etag, datos, link });
+      if (cacheEtag.size > 200) cacheEtag.delete(cacheEtag.keys().next().value);
+    }
+    return { datos, link, sinCambios: false };
   }
 
   // Sigue la cabecera Link para traer todas las páginas (tope de seguridad).
@@ -47,9 +67,9 @@
     let url = API + ruta + (ruta.includes("?") ? "&" : "?") + "per_page=100";
     const todo = [];
     for (let i = 0; url && i < maxPaginas; i++) {
-      const { datos, resp } = await api(url);
+      const { datos, link } = await api(url);
       todo.push(...datos);
-      const m = /<([^>]+)>;\s*rel="next"/.exec(resp.headers.get("Link") || "");
+      const m = /<([^>]+)>;\s*rel="next"/.exec(link);
       url = m ? m[1] : null;
     }
     return todo;
@@ -250,6 +270,7 @@
     try {
       const { datos: issue } = await api(`${repo()}/issues/${numero}`);
       estado.canal = issue;
+      estado.ultimaActividad = Date.now();
       $("canal-titulo").textContent = "# " + tituloCanal(issue.title);
       $("canal-github").href = issue.html_url;
       document.title = "# " + tituloCanal(issue.title) + " · Chat";
@@ -276,22 +297,53 @@
         return !viejo || viejo.updated_at !== m.updated_at;
       });
       anotar(nuevos);
-      if (cambio || estado.mensajes.size !== antes) pintarCanal();
+      if (cambio || estado.mensajes.size !== antes) {
+        hayActividad();
+        pintarCanal();
+      }
     } catch (err) {
       if (err.status === 401) salir("La sesión ha caducado: vuelve a pegar el token.");
     }
   }
 
+  // Refresco adaptativo: cada `activo` s mientras hay conversación, luego se espacia,
+  // y se para con la pestaña oculta. Al volver a la pestaña se refresca enseguida.
+  function intervaloActual() {
+    const r = C.refresco;
+    const quieto = (Date.now() - estado.ultimaActividad) / 60000;
+    if (quieto < r.minutosActivo) return r.activo;
+    if (quieto < r.minutosTranquilo) return r.tranquilo;
+    return r.dormido;
+  }
+
   function programarRefresco() {
     pararRefresco();
-    estado.temporizador = setInterval(refrescarCanal, C.refresco * 1000);
+    if (document.hidden || !estado.canal) return;
+    estado.temporizador = setTimeout(async () => {
+      estado.temporizador = null;
+      await refrescarCanal();
+      programarRefresco();
+    }, intervaloActual() * 1000);
   }
   function pararRefresco() {
-    if (estado.temporizador) clearInterval(estado.temporizador);
+    if (estado.temporizador) clearTimeout(estado.temporizador);
     estado.temporizador = null;
   }
-  document.addEventListener("visibilitychange", () => {
-    if (!document.hidden && estado.canal && !$("vista-canal").hidden) refrescarCanal();
+
+  // Algo ha pasado en la conversación: vuelve al ritmo rápido.
+  function hayActividad() {
+    const ibaLento = intervaloActual() > C.refresco.activo;
+    estado.ultimaActividad = Date.now();
+    if (ibaLento && estado.temporizador) programarRefresco();
+  }
+
+  document.addEventListener("visibilitychange", async () => {
+    if (document.hidden) return pararRefresco();
+    if (estado.canal && !$("vista-canal").hidden) {
+      estado.ultimaActividad = Date.now(); // ha vuelto: lo tratamos como conversación activa
+      await refrescarCanal();
+      programarRefresco();
+    }
   });
 
   // ───── Enviar ─────
@@ -303,7 +355,7 @@
     campo.style.height = "auto";
     campo.style.height = Math.min(campo.scrollHeight + 2, 160) + "px";
   }
-  campo.addEventListener("input", ajustarAltura);
+  campo.addEventListener("input", () => { ajustarAltura(); hayActividad(); });
   campo.addEventListener("keydown", (e) => {
     // En ordenador, Intro envía y Mayús+Intro hace salto de línea. En el móvil, Intro es salto de línea.
     if (e.key === "Enter" && !e.shiftKey && !esTactil && !e.isComposing) {
@@ -326,6 +378,7 @@
       _enviando: true,
     };
     estado.mensajes.set(temporal.id, temporal);
+    hayActividad();
     campo.value = "";
     ajustarAltura();
     estado._primeraVez = true;

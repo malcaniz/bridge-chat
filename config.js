@@ -12,6 +12,12 @@ window.CHAT_CONFIG = {
   },
   // logins que se pintan como Claude (procesos y respuestas automáticas)
   claude: ["claude[bot]", "github-actions[bot]"],
-  // segundos entre actualizaciones mientras la página está visible
-  refresco: 20,
+  // Refresco adaptativo (segundos). Con la pestaña oculta no se pide nada.
+  refresco: {
+    activo: 6,          // mientras hay conversación activa
+    tranquilo: 30,      // sin actividad desde hace más de `minutosActivo`
+    dormido: 120,       // sin actividad desde hace más de `minutosTranquilo`
+    minutosActivo: 2,
+    minutosTranquilo: 10,
+  },
 };

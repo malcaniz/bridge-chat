@@ -10,7 +10,8 @@ Web estática (HTML + JS, sin dependencias ni build) para hablar a tres usando e
 ## Qué hace este prototipo
 
 - Lista de canales, lectura de mensajes con separadores por día y envío.
-- Se actualiza sola cada 20 s mientras la pestaña está visible (sólo pide lo nuevo con `since`).
+- Se actualiza sola con ritmo adaptativo: cada 6 s mientras hay conversación (un mensaje nuevo, enviado o tecleado en los últimos 2 min), cada 30 s hasta los 10 min y luego cada 2 min. Con la pestaña oculta no pide nada y al volver refresca enseguida. Los tiempos están en `config.js`.
+- Pide sólo lo nuevo (`since`) y con ETag: si no hay cambios GitHub responde 304, que no gasta límite de uso (5.000 peticiones/hora por persona).
 - En ordenador, Intro envía y Mayús+Intro salta de línea. En el móvil, Intro salta de línea y se envía con el botón.
 - Rutas: `#/` (canales) y `#/c/12` (un canal), para poder guardar un canal en la pantalla de inicio del móvil.
 
